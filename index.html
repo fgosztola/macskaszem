@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Macskaszem</title>
+<meta name="description" content="Így láthatja a világot egy macska: élő kamerakép, fotó vagy videó, az emberi látással összevetve.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4cf2a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Macskaszem">
+<meta property="og:title" content="Macskaszem">
+<meta property="og:description" content="Nézd meg a kamerán át, hogyan láthat egy macska.">
+<meta property="og:image" content="https://fgosztola.github.io/macskaszem/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Hanken+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Plan: the whole control deck is the cat's iris. By day it is yellow with a slit pupil, at dusk violet, at night the pupil takes over and it goes black. */
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{--deck:#f4cf2a;--ink:#000;--pupil:.15;margin:0;overscroll-behavior:none;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);overflow:hidden;background:var(--deck);color:var(--ink);font:500 16px/1.45 "Hanken Grotesk",system-ui,sans-serif;transition:background-color .6s,color .6s;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body[data-light=dusk]{--deck:#3a3897;--ink:#ffe680;--pupil:.5}
+body[data-light=night]{--deck:#000;--ink:#f4cf2a;--pupil:.94}
+h1,h2,.fig{font-family:Antonio,"Arial Narrow",sans-serif;font-weight:700;line-height:1.1;margin:0}
+p{margin:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+svg{display:block;flex:none}
+button svg{pointer-events:none} /* the pupil moves while pressed: the press must stay on the button itself */
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:0 18px;border-radius:30px;font-weight:700;background:var(--ink);color:var(--deck)}
+.pill.line{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-light="day" data-src="demo">
+
+<style>
+.top{display:flex;align-items:center;gap:6px;min-height:52px;padding:calc(4px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 4px calc(16px + env(safe-area-inset-left))}
+h1{font-size:28px;margin-right:auto}
+#why{min-height:44px;padding:0 10px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+</style>
+<header class="top">
+  <h1>Macskaszem</h1>
+  <button id="why" type="button" aria-expanded="false" aria-controls="sheet">Miben más?</button>
+</header>
+
+<style>
+#stage{position:relative;overflow:hidden;background:#000;display:grid;place-items:center}
+body.peek #stage{place-items:start center} /* keep a photo in sight above the open panel */
+#vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none}
+#view{position:relative;width:100%;height:100%;touch-action:none;cursor:ew-resize;clip-path:ellipse(110% 110% at 50% 50%)}
+#view.open{animation:open 1s cubic-bezier(.3,.7,.15,1)}
+@keyframes open{0%{clip-path:ellipse(0% 46% at 50% 50%)}25%{clip-path:ellipse(5% 50% at 50% 50%)}100%{clip-path:ellipse(110% 110% at 50% 50%)}}
+#gl{display:block;width:100%;height:100%}
+.tag{position:absolute;top:12px;min-height:34px;padding:0 14px;border-radius:17px;font-weight:700;font-size:15px;background:#fff;color:#000}
+#hum{left:12px}
+#cat{right:12px;background:#f4cf2a}
+#line{position:absolute;top:0;bottom:0;left:calc(var(--s,.5)*100%);width:3px;margin-left:-1.5px;background:#fff;pointer-events:none}
+#knob{position:absolute;top:50%;left:clamp(30px,calc(var(--s,.5)*100%),calc(100% - 30px));width:52px;height:52px;margin:-26px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#000;box-shadow:0 2px 10px #0006}
+#knob:focus-visible{outline-color:#f4cf2a}
+.chip{position:absolute;min-height:44px;display:flex;align-items:center;gap:8px;padding:0 16px;border-radius:22px;background:#000c;color:#fff;font-weight:600;font-size:15px}
+#hint{bottom:14px;left:50%;transform:translateX(-50%);min-height:36px;white-space:nowrap;pointer-events:none}
+#stop{bottom:14px;left:14px}
+#stop i{width:12px;height:12px;border-radius:50%;background:#ff4b3a}
+#wide{bottom:14px;right:14px;min-width:44px;justify-content:center;padding:0 12px}
+#wide[aria-pressed=true]{background:#f4cf2a;color:#000}
+</style>
+<main id="stage">
+  <video id="vid" playsinline muted></video>
+  <div id="view">
+    <canvas id="gl" role="img" aria-label="Kamerakép: balra az emberi, jobbra a macskalátás"></canvas>
+    <div id="line"></div>
+    <button class="tag" id="hum" type="button" aria-label="Ember: teljes képernyőn">Ember</button>
+    <button class="tag" id="cat" type="button" aria-label="Macska: teljes képernyőn">Macska</button>
+    <div id="knob" role="slider" tabindex="0" aria-label="Ember és macska összevetése" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><svg class="i" viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/></svg></div>
+  </div>
+  <p class="chip" id="hint">Mintakép. Húzd el a csúszkát!</p>
+  <button class="chip" id="stop" type="button" hidden><i></i>Leállítás</button>
+  <button class="chip" id="wide" type="button" aria-pressed="false" aria-label="Nagylátószögű lencse" hidden>0,5×</button>
+</main>
+
+<style>
+#deck{display:grid;gap:14px;padding:14px calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:25px;box-shadow:inset 0 0 0 2px var(--ink)}
+.seg button{min-height:50px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:25px;font-weight:600;font-size:15px}
+.seg [aria-checked=true]{background:var(--ink);color:var(--deck)}
+.seg .i{width:22px;height:22px}
+.seg ellipse{fill:currentColor;stroke:none}
+#row{display:grid;align-items:center;gap:12px;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);min-height:88px}
+#row[data-k=start]{grid-template-columns:minmax(0,1fr) auto}
+#row[data-k=app]{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile{display:grid;justify-items:center;align-content:center;gap:4px;min-height:64px;padding:0 6px;border-radius:20px;font-weight:600;font-size:14px}
+[data-k=app] .tile{box-shadow:inset 0 0 0 2px var(--ink);min-height:72px;font-size:15px}
+[data-k=app] .tile.main{background:var(--ink);color:var(--deck)}
+[data-k=start] .tile{padding:0 14px}
+#go{min-height:64px;border-radius:32px;font-size:19px}
+#go[aria-busy=true]{opacity:.6}
+.eye circle,.eye ellipse,.eye path{transform-box:fill-box;transform-origin:center}
+.eye .pu{transform:scaleX(var(--pupil));transition:transform .7s cubic-bezier(.3,.7,.15,1)}
+#go .eye{width:40px;height:40px}
+#shoot{border-radius:50%}
+#shoot .eye{width:88px;height:88px}
+#shoot:active .pu{transform:scaleX(.04);transition-duration:.08s}
+#note{display:grid;gap:10px;font-size:15px}
+#note div{display:flex;flex-wrap:wrap;gap:8px}
+#url{font-size:14px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <radialGradient id="iris"><stop offset=".2" stop-color="#8fae3a"/><stop offset=".55" stop-color="#e3c52f"/><stop offset=".85" stop-color="#e09a1b"/><stop offset="1" stop-color="#8a4d0c"/></radialGradient>
+  <symbol id="eyeball" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#000"/><circle cx="50" cy="50" r="43" fill="url(#iris)"/><g id="fibres" stroke="#5c4708" stroke-width="1.1" stroke-opacity=".4"></g></symbol>
+</defs></svg>
+<section id="deck" aria-label="Kezelés">
+  <div id="note" role="status" hidden><p id="msg"></p><p id="url" hidden></p><div><button class="pill" id="copy" type="button">Link másolása</button><button class="pill line" id="again" type="button">Újrapróbálom</button></div></div>
+  <div class="seg" id="light" role="radiogroup" aria-label="Fényviszonyok">
+    <button type="button" role="radio" data-v="day" aria-checked="true"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="1.6" ry="8"/></svg>Nappal</button>
+    <button type="button" role="radio" data-v="dusk" aria-checked="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="8"/></svg>Szürkület</button>
+    <button type="button" role="radio" data-v="night" aria-checked="false"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="8" ry="8"/></svg>Éjszaka</button>
+  </div>
+  <div id="row" data-k="start">
+    <button class="tile main" id="snap" type="button" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Fotózás</button>
+    <button class="tile main" id="rec" type="button" hidden><svg class="i" viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 11l7-4v10l-7-4z"/></svg>Videózás</button>
+    <button class="pill" id="go" type="button"><svg class="eye" viewBox="0 0 100 100"><use href="#eyeball"/><circle class="pu" cx="50" cy="50" r="36"/><ellipse cx="37" cy="34" rx="6" ry="8" fill="#fff"/></svg><span>Kamera indítása</span></button>
+    <button class="tile" id="pick" type="button"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M4 18l6-6 4 4 3-3 4 4"/></svg>Galéria</button>
+    <button id="shoot" type="button" aria-label="Kép készítése és mentése" hidden><svg class="eye" viewBox="0 0 100 100"><use href="#eyeball"/><circle class="pu" cx="50" cy="50" r="36"/><ellipse cx="37" cy="34" rx="6" ry="8" fill="#fff"/></svg></button>
+    <button class="tile" id="flip" type="button" hidden><svg class="i" viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 0 1 14.5-3.5L21 9M21 4v5h-5M20 14a8.2 8.2 0 0 1-14.5 3.5L3 15M3 20v-5h5"/></svg>Kameraváltás</button>
+    <button class="tile" id="back" type="button" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Élő kamera</button>
+  </div>
+  <input id="f-any" type="file" accept="image/*,video/*" hidden>
+  <input id="f-photo" type="file" accept="image/*" capture="environment" hidden>
+  <input id="f-video" type="file" accept="video/*" capture="environment" hidden>
+</section>
+
+<style>
+#sheet{position:fixed;inset:auto 0 0;z-index:2;max-height:66%;overflow:auto;overscroll-behavior:contain;background:var(--deck);border-radius:24px 24px 0 0;padding:0 16px calc(24px + env(safe-area-inset-bottom));transition:background-color .6s}
+#sheet header{position:sticky;top:0;background:var(--deck);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 8px;transition:background-color .6s}
+#sheet h2{font-size:26px}
+#x{width:44px;height:44px;display:grid;place-items:center;margin-right:-8px}
+#sheet dl{margin:0;display:grid;gap:22px}
+#sheet dl>div{display:grid;grid-template-columns:92px minmax(0,1fr);column-gap:12px}
+#sheet dt{grid-row:span 3;font-size:34px;font-family:Antonio,"Arial Narrow",sans-serif;font-weight:700;line-height:1.1}
+#sheet dt span{font-family:"Hanken Grotesk",system-ui,sans-serif}
+#sheet dd{margin:0}
+#sheet dd b{display:block;font-weight:700}
+#sheet .ctl{margin-top:10px}
+#sheet .seg button{min-height:44px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;font-weight:600}
+.sw i{width:52px;height:30px;border-radius:15px;box-shadow:inset 0 0 0 2px var(--ink);position:relative}
+.sw i::after{content:"";position:absolute;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:var(--ink);transition:transform .2s}
+.sw[aria-checked=true] i{background:var(--ink)}
+.sw[aria-checked=true] i::after{background:var(--deck);transform:translateX(22px)}
+#fine{margin-top:26px;font-size:15px;display:grid;gap:10px;max-width:62ch}
+#fine a{color:inherit;text-underline-offset:3px;display:inline-block;padding:6px 0;margin-right:14px}
+</style>
+<section id="sheet" aria-label="Miben más a macska szeme?" hidden>
+  <header><h2>Miben más a macska szeme?</h2><button id="x" type="button" aria-label="Bezárás"><svg class="i" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+  <dl>
+    <div><dt>2 szín</dt><dd><b>Kék és sárga</b>Nekünk háromféle színérzékelő csapunk van, neki kettő. A pirosat és a zöldet alig tudja megkülönböztetni, ezért tűnik el nála az alma a lombban.</dd>
+      <dd class="ctl"><button class="sw" id="colour" type="button" role="switch" aria-checked="true"><i></i>Macskaszínek</button></dd></div>
+    <div><dt id="acu-n">1/5</dt><dd><b>Kevésbé éles kép</b>Ennyi az élessége a miénkhez képest. A régebbi vizsgálatok az ember ötöde és tizede közé teszik, egy újabb viszont kétharmadot mért.</dd>
+      <dd class="ctl"><div class="seg" id="acu" role="radiogroup" aria-label="Látásélesség az emberéhez képest"><button type="button" role="radio" data-v="1.5" aria-checked="false">2/3</button><button type="button" role="radio" data-v="5" aria-checked="true">1/5</button><button type="button" role="radio" data-v="10" aria-checked="false">1/10</button></div></dd></div>
+    <div><dt>6<span>×</span></dt><dd><b>Jobban lát sötétben</b>Nagyjából hatodannyi fény is elég neki. Az Éjszaka gomb ugyanazt a sötét képet mutatja a te szemeddel és hatszoros fénnyel. Teljes sötétben ő sem lát.</dd></div>
+    <div><dt>200°</dt><dd><b>Szélesebb látótér</b>A miénk körülbelül 180°. A telefon kamerája mindkettőnél jóval szűkebb, ezt az app nem tudja visszaadni.</dd></div>
+    <div><dt>25 cm</dt><dd><b>Közelre homályos</b>Ennél közelebb nem tud élesre állítani. Az app nem méri a távolságot, ezért ezt nem utánozza.</dd></div>
+  </dl>
+  <div id="fine">
+    <p>Ez kutatási adatokra épülő közelítés. Hogy a macska agya mit kezd a képpel, azt kamera nem tudja megmutatni.</p>
+    <p>A kamera képe a készülékeden marad, az app sehová nem küldi el.</p>
+    <p>Források:<br><a href="https://www.petmd.com/cat/general-health/cat-vision" target="_blank" rel="noopener">PetMD, 2026</a><a href="https://pubmed.ncbi.nlm.nih.gov/27720709/" target="_blank" rel="noopener">Színlátásvizsgálat, 2016</a><a href="https://www.dvm360.com/view/vision-in-dogs-and-cats" target="_blank" rel="noopener">dvm360</a><a href="https://vin.com/doc/?id=3866640" target="_blank" rel="noopener">VIN</a></p>
+  </div>
+</section>
+
+<style>
+#shot{position:fixed;inset:0;z-index:3;background:var(--deck);display:grid;grid-template-rows:minmax(0,1fr) auto;gap:14px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom))}
+#shot img{width:100%;height:100%;object-fit:contain;-webkit-touch-callout:default}
+#shot div{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#shot .pill{min-height:56px;font-size:17px}
+#toast{position:fixed;z-index:4;left:50%;top:calc(64px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:12px 18px;border-radius:24px;background:#fff;color:#000;font-weight:600;box-shadow:0 4px 18px #0005}
+@media (min-width:760px) and (min-aspect-ratio:1/1),(orientation:landscape) and (max-height:520px){
+  body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) clamp(320px,30%,400px)}
+  #stage{grid-area:1/1/4/2}
+  .top{grid-area:1/2;padding-left:16px}
+  #deck{padding-left:16px}
+  #deck{grid-area:3/2}
+  #light button{flex-direction:column;gap:2px;padding:6px 0;font-size:14px}
+  #go{font-size:17px;padding:0 12px;gap:8px;white-space:nowrap}
+  #go .eye{width:32px;height:32px}
+  [data-k=start] .tile{padding:0 6px}
+  #sheet{inset:0 0 0 auto;max-height:none;width:clamp(320px,46%,440px);border-radius:0}
+}
+@media (min-width:760px) and (min-aspect-ratio:1/1) and (min-height:521px){
+  #sheet{position:static;grid-area:2/2;width:auto}
+  #sheet header{position:static;padding-top:6px}
+  #why,#x{display:none}
+  #deck{border-top:2px solid var(--ink)}
+}
+@media (max-width:350px){.seg button{font-size:14px;gap:4px}#go{font-size:17px}}
+</style>
+<section id="shot" aria-label="Elkészült kép" hidden><img id="out" alt="Az elkészült kép"><div><button class="pill line" id="drop" type="button">Elvetés</button><button class="pill" id="save" type="button">Mentés</button></div></section>
+<p id="toast" role="status" hidden></p>
+
+<script>
+'use strict';
+{
+const LINK = location.href.split('#')[0];
+const $ = i => document.getElementById(i), B = document.body;
+const vid = $('vid'), cv = $('gl'), view = $('view'), stage = $('stage');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const mem = {
+  get(k){ try { return localStorage.getItem('macskaszem-' + k) } catch (e) { return null } },
+  set(k, v){ try { v === null ? localStorage.removeItem('macskaszem-' + k) : localStorage.setItem('macskaszem-' + k, v) } catch (e) {} }
+};
+
+/* What changes with the light. mean: how bright the scene is made for the human side (linear light);
+   gain: how much more of that light the cat gets out of it; rod: how far rods take over from cones. */
+const LIGHT = {
+  day:   {mean: 9,    gain: 1, rod: 0,   rodH: 0,   glow: 0,   blur: 1},
+  dusk:  {mean: .05,  gain: 3, rod: .45, rodH: .25, glow: .08, blur: 1.25},
+  night: {mean: .012, gain: 6, rod: .92, rodH: .8,  glow: .18, blur: 1.6}
+};
+const S = {src: 'demo', light: 'day', split: .5, colour: 1, acu: +mem.get('acu') || 5, face: 'environment', mirror: false, avg: .25, first: true, live: true};
+
+/* ---------- sample scene: a garden at cat height ---------- */
+const scene = document.createElement('canvas'), film = document.createElement('canvas');
+scene.width = scene.height = film.width = film.height = 1200;
+const fx = film.getContext('2d');
+const el = (x, X, Y, a, b, f, r = 0) => { x.fillStyle = f; x.beginPath(); x.ellipse(X, Y, a, b, r, 0, 6.2832); x.fill() };
+const shape = (x, d, f) => { x.fillStyle = f; x.fill(new Path2D(d)) };
+const stroke = (x, d, c, w) => { x.strokeStyle = c; x.lineWidth = w; x.lineCap = 'round'; x.stroke(new Path2D(d)) };
+const orb = (x, X, Y, r, a, b, c) => { const g = x.createRadialGradient(X - r * .35, Y - r * .4, r * .08, X, Y, r * 1.05); g.addColorStop(0, a); g.addColorStop(.5, b); g.addColorStop(1, c); el(x, X, Y, r, r, g) };
+function ball(x){
+  el(x, 640, 1040, 128, 20, 'rgba(15,60,20,.45)');
+  orb(x, 600, 935, 108, '#ff8068', '#e2271c', '#9c0d10');
+  x.save(); x.beginPath(); x.arc(600, 935, 108, 0, 7); x.clip();
+  stroke(x, 'M470 905Q600 1010 730 880', '#fff', 32); x.restore();
+  el(x, 556, 878, 24, 14, 'rgba(255,255,255,.7)', -.6);
+}
+{
+  const x = scene.getContext('2d'); let s = 11;
+  const r = (a, b) => a + (b - a) * ((s = s * 16807 % 2147483647) / 2147483647), any = a => a[Math.floor(r(0, a.length))];
+  const down = (y0, y1, ...q) => { const g = x.createLinearGradient(0, y0, 0, y1); q.forEach((k, i) => g.addColorStop(i / (q.length - 1), k)); return g };
+  x.fillStyle = down(0, 680, '#2a80d4', '#86c5ef', '#dcf1fa'); x.fillRect(0, 0, 1200, 760);
+  for (const [X, Y, k] of [[215, 170, 1], [985, 110, 1.15], [1060, 330, .7]]) for (const [a, b, p, q] of [[-80, 14, 62, 30], [-20, -14, 72, 50], [52, 0, 66, 38], [104, 16, 46, 24]]) el(x, X + a * k, Y + b * k, p * k, q * k, 'rgba(255,255,255,.93)');
+  shape(x, 'M0 600Q200 515 420 585T820 555T1200 590V760H0Z', '#a9d391');
+  shape(x, 'M0 640Q300 565 600 630T1200 605V760H0Z', '#7fbd62');
+  // house
+  shape(x, 'M322 395h36v70h-36z', '#9a3527'); shape(x, 'M150 545h280v140h-280z', '#f7e4bb'); shape(x, 'M352 545h78v140h-78z', '#dcc18c');
+  shape(x, 'M118 550L190 430H388L460 550Z', '#cf3d2c'); shape(x, 'M388 430L460 550H400L340 430Z', '#a52c20');
+  shape(x, 'M186 574h72v62h-72z', '#fff'); shape(x, 'M193 581h26v48h-26zM225 581h26v48h-26z', '#4a9be0'); shape(x, 'M286 588h44v97h-44z', '#8a4b2a');
+  // fence
+  shape(x, 'M0 626h1200v13H0zM0 676h1200v13H0z', '#efe8d8');
+  for (let X = -8; X < 1200; X += 46) { shape(x, `M${X} 604l15 -20l15 20V716h-30Z`, '#fffdf6'); shape(x, `M${X + 21} 592l9 12V716h-9Z`, '#d6cdb8') }
+  // lawn
+  shape(x, 'M0 698Q600 676 1200 698V1200H0Z', down(690, 1200, '#86cc58', '#3f9a35'));
+  el(x, 330, 850, 420, 60, 'rgba(205,235,120,.3)'); el(x, 700, 800, 370, 44, 'rgba(18,78,24,.42)');
+  // apple tree
+  shape(x, 'M548 806Q586 700 572 566Q560 500 500 440L530 425Q580 470 598 500Q612 450 610 400L642 405Q642 460 636 510Q680 470 720 440L742 462Q664 530 654 590Q642 700 684 806Q644 790 616 806Q588 790 548 806Z', '#87542f');
+  shape(x, 'M636 510Q680 470 720 440L742 462Q664 530 654 590Q642 700 684 806Q650 792 632 798Q616 700 624 590Q630 540 636 510Z', '#5d3718');
+  const crown = [[600, 330, 195], [425, 385, 140], [780, 385, 145], [490, 235, 135], [715, 225, 140], [600, 150, 115], [345, 465, 85], [865, 465, 88], [600, 470, 135]];
+  for (const [a, b, q] of crown) el(x, a + 10, b + 22, q, q * .94, '#28702a');
+  for (const [a, b, q] of crown) el(x, a, b, q, q * .94, '#3b9335');
+  for (const [a, b, q] of crown) el(x, a - q * .2, b - q * .26, q * .7, q * .6, '#4fa63e');
+  for (let i = 0; i < 520; i++) { const [a, b, q] = any(crown), t = r(0, 6.28), d = Math.sqrt(r(0, 1)) * q * .95; el(x, a + Math.cos(t) * d, b + Math.sin(t) * d * .93, r(9, 15), r(5, 8), any(['#2f8330', '#68b94c', '#439b39', '#357f2f']), r(-.9, .9)) }
+  for (const [X, Y] of [[430, 300], [515, 185], [640, 118], [738, 190], [552, 318], [664, 290], [806, 322], [388, 408], [474, 448], [596, 420], [706, 424], [866, 440], [330, 486], [778, 494], [548, 536], [664, 214], [640, 520]]) {
+    el(x, X + 4, Y + 8, 26, 25, 'rgba(15,55,15,.4)'); orb(x, X, Y, 26, '#ff7a5e', '#dc241c', '#a30f10');
+    stroke(x, `M${X} ${Y - 20}q2 -12 9 -16`, '#4a2c12', 4); el(x, X - 9, Y - 9, 6, 4, 'rgba(255,255,255,.8)', -.6);
+  }
+  // tulips
+  const cups = [['#e0352b', '#ff6a5a'], ['#ffce1f', '#ffe678'], ['#e9559b', '#ff93c4'], ['#6b45c4', '#9a78ea'], ['#f07f1c', '#ffac5a']];
+  let n = 0;
+  for (const X of [36, 92, 150, 206, 264, 322, 378, 822, 880, 938, 994, 1052, 1110, 1166]) {
+    const Y = 830 + r(-14, 22), h = r(84, 116), [c, l] = cups[n++ % 5];
+    stroke(x, `M${X} ${Y}q${r(-9, 9)} ${-h / 2} 0 ${-h}`, '#2f8a35', 7);
+    shape(x, `M${X} ${Y}q-34 -34 -26 -78q24 30 26 78q8 -52 32 -66q2 44 -32 66Z`, '#37963a');
+    const T = Y - h - 34; shape(x, `M${X - 23} ${T - 14}q12 6 23 20q11 -14 23 -20q12 54 -23 62q-35 -8 -23 -62Z`, c); shape(x, `M${X} ${T - 22}q20 24 13 58q-13 16 -26 0q-7 -34 13 -58Z`, l);
+  }
+  ball(x);
+  // blue yarn
+  el(x, 915, 1066, 94, 15, 'rgba(15,60,20,.45)'); stroke(x, 'M950 1052q60 26 130 4t150 16', '#2459c2', 8);
+  orb(x, 890, 990, 80, '#8cb6ff', '#2a66d8', '#143a8c');
+  x.save(); x.beginPath(); x.arc(890, 990, 80, 0, 7); x.clip(); x.strokeStyle = 'rgba(190,214,255,.75)'; x.lineWidth = 4;
+  for (let i = 0; i < 6; i++) { for (const t of [.5, -.75]) { x.beginPath(); x.ellipse(890, 990, 14 + i * 14, 84, t, 0, 7); x.stroke() } } x.restore();
+  // yellow duck
+  el(x, 318, 1062, 104, 14, 'rgba(15,60,20,.4)'); shape(x, 'M378 990q44 -14 52 -44q14 60 -44 84Z', '#f0b80e');
+  el(x, 306, 1008, 92, 56, '#ffd21f'); orb(x, 242, 930, 48, '#fff0a0', '#ffd92e', '#eab211'); el(x, 326, 1004, 46, 28, '#eab211', -.2); el(x, 322, 997, 44, 25, '#ffe056', -.2);
+  shape(x, 'M200 926q-40 2 -46 16q22 16 52 6Z', '#f0761c'); el(x, 228, 918, 6, 8, '#1c1206');
+  // grass in front
+  for (let i = 0; i < 230; i++) { const X = r(-20, 1220), h = r(36, 118), k = r(-34, 34); shape(x, `M${X - 7} 1206Q${X} ${1206 - h * .6} ${X + k} ${1206 - h}Q${X + 7} ${1206 - h * .5} ${X + 9} 1206Z`, any(['#2a7629', '#358a30', '#4aa23c'])) }
+}
+fx.drawImage(scene, 0, 0);
+let ran = false, step30 = 0;
+function mouse(t){ // a mouse crosses the lawn behind the ball every few seconds
+  const p = (t % 9500) / 4300;
+  if (calm || p > 1) { if (!ran) return false; ran = false; fx.drawImage(scene, 0, 0); return true }
+  if (t - step30 < 32) return false;
+  step30 = t; ran = true; fx.drawImage(scene, 0, 0);
+  const X = -120 + p * 1440, k = Math.sin(t / 38), Y = 858 - Math.abs(k) * 5;
+  el(fx, X, 884, 50, 7, 'rgba(15,60,20,.4)');
+  stroke(fx, `M${X - 40} ${Y + 6}q-34 ${10 * k} -66 -14`, '#c98f86', 5);
+  for (const d of [-26, 22]) stroke(fx, `M${X + d} ${Y + 14}l${9 * k} 12`, '#6f655d', 6);
+  el(fx, X, Y, 46, 24, '#8f857c'); el(fx, X + 42, Y - 4, 24, 15, '#8f857c', .2);
+  el(fx, X + 28, Y - 24, 13, 14, '#7b7169'); el(fx, X + 28, Y - 23, 8, 9, '#e3a59b'); el(fx, X + 50, Y - 8, 3, 3.5, '#111'); el(fx, X + 66, Y - 1, 4, 3.5, '#d98a80');
+  if (Math.abs(X - 600) < 230) ball(fx);
+  return true;
+}
+
+/* ---------- image processing ---------- */
+let gl, PR, F, tex, media = film, mw = 1200, mh = 1200, vw = 1, vh = 1, dpr = 1, dirty = true;
+const VS = 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
+const COPY = 'uniform sampler2D t;uniform vec4 c;void main(){gl_FragColor=vec4(texture2D(t,v*c.xy+c.zw).rgb,1.);}';
+const BLUR = `uniform sampler2D t;uniform vec2 d;uniform float s;
+void main(){vec3 c=vec3(0.);float n=0.;
+for(int i=-8;i<=8;i++){float f=float(i),w=exp(-f*f/(2.*s*s));vec3 q=texture2D(t,v+d*f).rgb;c+=q*q*w;n+=w;}
+gl_FragColor=vec4(sqrt(c/n),1.);}`;
+/* Cat side: blur to feline acuity, drop the middle cone (deuteranopia matrix of Machado et al. 2009, close to the
+   cat's 450/555 nm cones), mute the colour, hand over to rods as light falls, then lift the light by the cat's advantage. */
+const OUT = `uniform sampler2D a,b,w;uniform float split,dark,gain,rod,rodH,glow,colour;
+const vec3 ROD=vec3(.033,.765,.202),LUM=vec3(.2126,.7152,.0722);
+vec3 lin(vec3 c){return pow(c,vec3(2.2));}
+void main(){vec3 c;
+if(v.x<split){c=lin(texture2D(a,v).rgb)*dark;c=mix(c,dot(c,ROD)*vec3(.82,.95,1.2),rodH);}
+else{vec2 e=(v-.5)*2.;float r=smoothstep(.55,1.35,length(e));vec3 g=lin(texture2D(w,v).rgb);
+c=(mix(lin(texture2D(b,v).rgb),g,.45*r)+g*glow)*dark;
+vec3 k=max(vec3(dot(c,vec3(.367322,.860646,-.227968)),dot(c,vec3(.280085,.672501,.047413)),dot(c,vec3(-.011820,.042940,.968881))),0.);
+k=mix(vec3(dot(k,LUM)),k,.74);
+k=mix(k,dot(c,ROD)*vec3(.86,.98,1.12),rod);
+c=mix(c,k,colour);
+float y=dot(c,LUM),z=gain*y*(1.+y/gain)/(1.+gain*y);c*=z/max(y,.00001);}
+gl_FragColor=vec4(pow(clamp(c,0.,1.),vec3(1./2.2)),1.);}`;
+
+function boot(){
+  gl = cv.getContext('webgl', {alpha: false, antialias: false, depth: false});
+  if (!gl) return false;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw Error(gl.getShaderInfoLog(o)); return o };
+  const make = s => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 v;' + s)); gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); return {p, u: {}} };
+  PR = {copy: make(COPY), blur: make(BLUR), out: make(OUT)}; F = {};
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  tex = texture(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  return true;
+}
+function texture(){
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  for (const [k, q] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, q);
+  return t;
+}
+function buffer(n, w, h){
+  let o = F[n];
+  if (!o) { o = F[n] = {t: texture(), f: gl.createFramebuffer()} }
+  if (o.w !== w || o.h !== h) {
+    o.w = w; o.h = h; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, o.t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, o.t, 0);
+  }
+  return o;
+}
+function draw(pr, to, num, pics){
+  const at = k => k in pr.u ? pr.u[k] : pr.u[k] = gl.getUniformLocation(pr.p, k);
+  gl.useProgram(pr.p); gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
+  gl.viewport(0, 0, to ? to.w : cv.width, to ? to.h : cv.height);
+  let i = 0; for (const k in pics) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, pics[k]); gl.uniform1i(at(k), i++) }
+  for (const k in num) { const q = num[k]; q.length ? gl['uniform' + q.length + 'fv'](at(k), q) : gl.uniform1f(at(k), q) }
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+const cur = {dark: 1, gain: 1, rod: 0, rodH: 0, glow: 0, blur: S.acu, colour: 1};
+function ease(dt){ // glide towards the chosen light so that the change itself can be seen
+  const L = LIGHT[S.light], k = calm ? 1 : 1 - Math.exp(-dt / 170);
+  const aim = {dark: Math.min(1, L.mean / Math.max(S.avg, .002)), gain: L.gain, rod: L.rod, rodH: L.rodH, glow: L.glow, blur: S.acu * L.blur, colour: S.colour};
+  let on = false;
+  for (const n in aim) { const d = aim[n] - cur[n]; if (Math.abs(d) > .003 * Math.max(.3, aim[n])) { cur[n] += d * k; on = true } else cur[n] = aim[n] }
+  return on;
+}
+const LIN = Float32Array.from({length: 256}, (_, i) => (i / 255) ** 2.2), OUT8 = Uint8ClampedArray.from({length: 4097}, (_, i) => Math.round(255 * (i / 4096) ** (1 / 2.2)));
+function soft(W, H, k){ // the same recipe on the processor, for browsers without WebGL
+  const x = cv.getContext('2d', {willReadFrequently: true}), z = Math.max(W / mw, H / mh), cut = S.split * W;
+  const put = f => { x.save(); x.filter = f; if (S.mirror) { x.translate(W, 0); x.scale(-1, 1) } x.drawImage(media, (W - mw * z) / 2, (H - mh * z) * (S.src === 'demo' ? .66 : .5), mw * z, mh * z); x.restore(); return x.getImageData(0, 0, W, H) };
+  const A = put('none'), a = A.data, b = put(`blur(${.494 * cur.blur * k}px)`).data, c8 = v => OUT8[Math.max(0, Math.min(4096, v * 4096 | 0))];
+  let sum = 0, n = 0;
+  for (let i = 0, X = 0; i < a.length; i += 4, X = X + 1 === W ? 0 : X + 1) {
+    if (i % 148 === 0) { sum += .2126 * LIN[a[i]] + .7152 * LIN[a[i + 1]] + .0722 * LIN[a[i + 2]]; n++ }
+    const p = X < cut ? a : b; let R = LIN[p[i]] * cur.dark, G = LIN[p[i + 1]] * cur.dark, U = LIN[p[i + 2]] * cur.dark; const q = .033 * R + .765 * G + .202 * U;
+    if (X < cut) { R += (q * .82 - R) * cur.rodH; G += (q * .95 - G) * cur.rodH; U += (q * 1.2 - U) * cur.rodH }
+    else {
+      let r = Math.max(0, .367322 * R + .860646 * G - .227968 * U), g = Math.max(0, .280085 * R + .672501 * G + .047413 * U), u = Math.max(0, .04294 * G + .968881 * U - .01182 * R); const y = .2126 * r + .7152 * g + .0722 * u;
+      r = y + (r - y) * .74; g = y + (g - y) * .74; u = y + (u - y) * .74; r += (q * .86 - r) * cur.rod; g += (q * .98 - g) * cur.rod; u += (q * 1.12 - u) * cur.rod;
+      R += (r - R) * cur.colour; G += (g - G) * cur.colour; U += (u - U) * cur.colour;
+      const l = .2126 * R + .7152 * G + .0722 * U, m = cur.gain * (1 + l / cur.gain) / (1 + cur.gain * l); R *= m; G *= m; U *= m;
+    }
+    a[i] = c8(R); a[i + 1] = c8(G); a[i + 2] = c8(U);
+  }
+  x.putImageData(A, 0, 0); average(sum / n);
+}
+function average(y){ S.avg = S.first ? y : S.avg + (y - S.avg) * .25; S.first = false }
+function render(W, H, k){ // k: canvas pixels per CSS pixel
+  if (!gl) return soft(W, H, k);
+  const a = mw / mh, b = W / H, sx = a > b ? b / a : 1, sy = a > b ? 1 : a / b, ox = (1 - sx) / 2, oy = (1 - sy) * (S.src === 'demo' ? .34 : .5);
+  const base = buffer('base', W, H);
+  draw(PR.copy, base, {c: S.mirror ? [-sx, sy, 1 - ox, oy] : [sx, sy, ox, oy]}, {t: tex});
+  // .494 CSS px per step: what an eye that many times less sharp than ours would lose at arm's length
+  const sg = .494 * cur.blur * k, q = [1, 2, 3, 4, 6, 8].find(n => sg / n <= 2.8) || 10, w = Math.ceil(W / q), h = Math.ceil(H / q), s = Math.max(.3, sg / q);
+  const b1 = buffer('b1', w, h), b2 = buffer('b2', w, h);
+  draw(PR.blur, b1, {d: [1 / w, 0], s}, {t: base.t}); draw(PR.blur, b2, {d: [0, 1 / h], s}, {t: b1.t});
+  const w2 = Math.max(8, Math.ceil(W / k / 5.4)), h2 = Math.max(8, Math.ceil(H / k / 5.4)), g1 = buffer('g1', w2, h2), g2 = buffer('g2', w2, h2);
+  draw(PR.blur, g1, {d: [1 / w2, 0], s: 2.6}, {t: b2.t}); draw(PR.blur, g2, {d: [0, 1 / h2], s: 2.6}, {t: g1.t});
+  draw(PR.out, null, {split: S.split, dark: cur.dark, gain: cur.gain, rod: cur.rod, rodH: cur.rodH, glow: cur.glow, colour: cur.colour}, {a: base.t, b: b2.t, w: g2.t});
+}
+const spot = new Uint8Array(1024);
+function meter(){ // average scene light, so that "night" is equally dark in a lit room and in a dim one
+  draw(PR.copy, buffer('m', 16, 16), {c: [1, 1, 0, 0]}, {t: F.base.t}); gl.readPixels(0, 0, 16, 16, gl.RGBA, gl.UNSIGNED_BYTE, spot);
+  let y = 0; for (let i = 0; i < 1024; i += 4) y += .2126 * (spot[i] / 255) ** 2.2 + .7152 * (spot[i + 1] / 255) ** 2.2 + .0722 * (spot[i + 2] / 255) ** 2.2;
+  average(y / 256);
+}
+let prev = 0, shown = 0, came = 0, fresh = false, seen = -1;
+const rvfc = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+if (rvfc) { const on = () => { fresh = true; vid.requestVideoFrameCallback(on) }; vid.requestVideoFrameCallback(on) }
+function tick(t){
+  requestAnimationFrame(tick);
+  if (document.hidden || gl?.isContextLost()) return;
+  let up = false;
+  if (S.src === 'demo') up = mouse(t);
+  else if (S.src !== 'photo' && vid.readyState > 1) {
+    if (rvfc) { up = fresh || t - came > 100; fresh = false; if (up) came = t } else if (vid.currentTime !== seen) { seen = vid.currentTime; up = true }
+    if (up && (vid.videoWidth !== mw || vid.videoHeight !== mh)) { mw = vid.videoWidth; mh = vid.videoHeight; fit() }
+  }
+  const moving = ease(Math.min(100, t - prev)); prev = t;
+  if (!up && !dirty && !moving) return;
+  if (gl && (up || dirty)) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, media) }
+  const W = Math.max(2, Math.round(vw * dpr)), H = Math.max(2, Math.round(vh * dpr));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
+  const f0 = S.first; render(W, H, dpr); dirty = false;
+  if (!gl) { if (f0) dirty = true } else if (S.first || t - shown > 250) { shown = t; const f = S.first; meter(); if (f) dirty = true }
+}
+function fit(){ // camera and sample fill the stage; a photo or clip is shown whole
+  let w = stage.clientWidth, h = stage.clientHeight;
+  if (S.src === 'photo' || S.src === 'video') { const a = mw / mh; if (w / h > a) w = h * a; else h = w / a }
+  vw = w; vh = h; dpr = Math.min(devicePixelRatio || 1, 2); view.style.width = w + 'px'; view.style.height = h + 'px'; dirty = true; tags();
+}
+const sizer = new ResizeObserver(fit);
+
+/* ---------- compare slider ---------- */
+let slide = 0;
+function tags(){ $('hum').hidden = S.split * vw < 92; $('cat').hidden = (1 - S.split) * vw < 104 }
+function split(s, glide){
+  cancelAnimationFrame(slide);
+  const set = q => { S.split = Math.max(0, Math.min(1, q)); view.style.setProperty('--s', S.split); $('knob').setAttribute('aria-valuenow', Math.round(S.split * 100)); tags(); dirty = true };
+  if (!glide || calm) return set(s);
+  const from = S.split, t0 = performance.now();
+  const go = t => { const p = Math.min(1, Math.max(0, (t - t0) / 320)); set(from + (s - from) * (1 - (1 - p) ** 3)); if (p < 1) slide = requestAnimationFrame(go) };
+  slide = requestAnimationFrame(go);
+}
+let drag = null;
+view.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = {x: e.clientX, s: S.split, knob: !!e.target.closest('#knob'), far: false}; try { view.setPointerCapture(e.pointerId) } catch (e) {} });
+view.addEventListener('pointermove', e => { if (!drag) return; const d = e.clientX - drag.x; if (Math.abs(d) > 4) drag.far = true; if (drag.far) split(drag.s + d / vw) });
+const release = () => { if (!drag) return; const d = drag; drag = null; if (!d.far) { if (d.knob) split(S.split < .02 || S.split > .98 ? .5 : 0, true) } else if (S.split < .06) split(0, true); else if (S.split > .94) split(1, true) };
+view.addEventListener('pointerup', release); view.addEventListener('pointercancel', release);
+$('knob').addEventListener('keydown', e => { const d = {ArrowLeft: -.05, ArrowDown: -.05, ArrowRight: .05, ArrowUp: .05}[e.key]; if (d) split(S.split + d); else if (e.key === 'Home') split(0); else if (e.key === 'End') split(1); else return; e.preventDefault() });
+$('cat').onclick = () => split(S.split ? 0 : .5, true);
+$('hum').onclick = () => split(S.split < 1 ? 1 : .5, true);
+
+/* ---------- controls ---------- */
+function radio(id, pick){
+  const all = [...$(id).children], mark = b => all.forEach(o => { o.setAttribute('aria-checked', o === b); o.tabIndex = o === b ? 0 : -1 });
+  all.forEach((b, i) => { b.onclick = () => { mark(b); pick(b.dataset.v) };
+    b.onkeydown = e => { const d = {ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1}[e.key]; if (d) { const o = all[(i + d + all.length) % all.length]; o.focus(); o.click(); e.preventDefault() } } });
+  mark(all.find(b => b.getAttribute('aria-checked') === 'true'));
+  return v => mark(all.find(b => b.dataset.v === v) || all[0]);
+}
+radio('light', v => { S.light = v; B.dataset.light = v; dirty = true; document.querySelector('meta[name=theme-color]').content = {day: '#f4cf2a', dusk: '#3a3897', night: '#000000'}[v] });
+const acuText = {1.5: '2/3', 5: '1/5', 10: '1/10'};
+const acu = v => { S.acu = +v; $('acu-n').textContent = acuText[v]; mem.set('acu', v); dirty = true };
+const markAcu = radio('acu', acu);
+if (!acuText[S.acu]) S.acu = 5;
+markAcu(String(S.acu)); $('acu-n').textContent = acuText[S.acu]; cur.blur = S.acu;
+$('colour').onclick = e => { S.colour = S.colour ? 0 : 1; e.currentTarget.setAttribute('aria-checked', !!S.colour); dirty = true };
+const sheet = on => { $('sheet').hidden = !on; B.classList.toggle('peek', on); $('why').setAttribute('aria-expanded', on); (on ? $('x') : $('why')).focus({preventScroll: true}) };
+$('why').onclick = () => sheet($('sheet').hidden); $('x').onclick = () => sheet(false);
+const desk = matchMedia('(min-width:760px) and (min-aspect-ratio:1/1) and (min-height:521px)'), dock = () => { $('sheet').hidden = !desk.matches };
+dock(); desk.addEventListener?.('change', dock);
+addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('shot').hidden) discard(); else if (!$('sheet').hidden && !desk.matches) sheet(false) } });
+$('fibres').innerHTML = Array.from({length: 44}, (_, i) => { const a = i * .1428 + (i % 3) * .03, p = i % 2 ? 14 : 20, q = i % 3 ? 40 : 34; return `<line x1="${50 + p * Math.cos(a)}" y1="${50 + p * Math.sin(a)}" x2="${50 + q * Math.cos(a)}" y2="${50 + q * Math.sin(a)}"/>` }).join('');
+
+let hush = 0;
+function toast(m){ $('toast').textContent = m; $('toast').hidden = false; clearTimeout(hush); hush = setTimeout(() => $('toast').hidden = true, 4200) }
+function note(m, link, retry){
+  $('note').hidden = !m; $('msg').textContent = m || ''; $('url').hidden = true;
+  $('copy').hidden = !(link && LINK); $('again').hidden = !retry; $('copy').parentNode.hidden = $('copy').hidden && $('again').hidden;
+}
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(LINK); toast('Kimásolva. Illeszd be a böngésző címsorába.') } catch (e) { $('url').textContent = LINK; $('url').hidden = false } };
+$('again').onclick = () => camera();
+
+function ui(){
+  const k = S.src === 'demo' ? S.live ? 'start' : 'app' : 'run', file = S.src === 'photo' || S.src === 'video';
+  B.dataset.src = S.src; $('row').dataset.k = k;
+  const on = {start: ['go', 'pick'], app: ['snap', 'rec', 'pick'], run: S.src === 'cam' ? ['pick', 'shoot', 'flip'] : ['pick', 'shoot', S.live ? 'back' : 'snap']}[k];
+  for (const b of $('row').children) b.hidden = !on.includes(b.id);
+  $('snap').style.order = file ? 3 : ''; $('pick').style.order = k === 'run' ? -1 : '';
+  $('snap').classList.toggle('main', !file);
+  $('hint').hidden = S.src !== 'demo'; $('stop').hidden = S.src !== 'cam'; if (S.src !== 'cam') $('wide').hidden = true;
+}
+function show(src, m, w, h){
+  S.src = src; media = m; mw = w; mh = h; S.first = true; ui(); fit();
+  view.classList.remove('open'); void view.offsetWidth; view.classList.add('open');
+}
+
+/* ---------- camera ---------- */
+let stream = null, busy = false, ultra = null, url = '';
+function halt(){ const s = stream; stream = null; s?.getTracks().forEach(t => t.stop()); vid.pause(); vid.srcObject = null; if (url) { vid.removeAttribute('src'); URL.revokeObjectURL(url); url = '' } }
+function home(){ halt(); S.mirror = false; show('demo', film, 1200, 1200) }
+async function camera(id){
+  if (busy) return;
+  busy = true; $('go').setAttribute('aria-busy', 'true'); note();
+  const was = S.src; if (stream) halt(); // many phones can only run one camera at a time
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw {name: 'NotAllowedError'};
+    const which = id ? {deviceId: {exact: id}} : {facingMode: {ideal: S.face}};
+    const s = await navigator.mediaDevices.getUserMedia({audio: false, video: {...which, width: {ideal: 1920}, height: {ideal: 1080}}});
+    halt(); stream = s; S.live = true;
+    const tr = s.getVideoTracks()[0], st = tr.getSettings?.() || {};
+    tr.onended = () => { if (stream === s) { home(); note('A kamera leállt. Indítsd el újra, ha folytatnád.') } };
+    S.mirror = !id && (st.facingMode ? st.facingMode === 'user' : S.face === 'user' || !/Mobi|Android/i.test(navigator.userAgent));
+    vid.srcObject = s; vid.loop = false; await vid.play();
+    show('cam', vid, vid.videoWidth, vid.videoHeight);
+    if (!id) lens(tr);
+  } catch (e) {
+    const n = e?.name;
+    if (was === 'cam') home();
+    if (n === 'NotAllowedError' || n === 'SecurityError') setTimeout(() => { S.live = false; if (S.src === 'cam') home(); else ui(); note('A kamera nem kapott engedélyt. Engedélyezd a böngésző beállításaiban ennél az oldalnál, és próbáld újra.', false, true) }, 900);
+    else if (n === 'NotFoundError' || n === 'OverconstrainedError') note('Ezen az eszközön nem találok kamerát. Képet vagy videót a Galéria gombbal nyithatsz meg.');
+    else note('A kamera nem indult el, talán egy másik app használja. Zárd be azt, és próbáld újra.', false, true);
+  }
+  busy = false; $('go').removeAttribute('aria-busy');
+}
+async function lens(tr){ // offer the ultra-wide lens where the phone has one the browser can reach
+  ultra = null; $('wide').hidden = true; $('wide').setAttribute('aria-pressed', 'false');
+  if (S.mirror) return;
+  try {
+    const z = tr.getCapabilities?.().zoom;
+    if (z && z.min < 1) ultra = {zoom: z.min};
+    else { const d = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'videoinput' && /ultra/i.test(d.label)); if (d) ultra = {id: d.deviceId} }
+  } catch (e) {}
+  if (ultra && S.src === 'cam') $('wide').hidden = false;
+}
+$('wide').onclick = async () => {
+  const on = $('wide').getAttribute('aria-pressed') !== 'true', u = ultra;
+  if (u?.zoom) { try { await stream.getVideoTracks()[0].applyConstraints({advanced: [{zoom: on ? u.zoom : 1}]}) } catch (e) { return } }
+  else if (on) await camera(u.id); else return camera();
+  if (S.src === 'cam') { $('wide').hidden = false; $('wide').setAttribute('aria-pressed', on) }
+};
+$('go').onclick = $('back').onclick = () => camera();
+$('flip').onclick = () => { S.face = S.face === 'user' ? 'environment' : 'user'; camera() };
+$('stop').onclick = home;
+addEventListener('pagehide', () => { if (stream) home() });
+
+/* ---------- photos and clips ---------- */
+$('pick').onclick = () => $('f-any').click(); $('snap').onclick = () => $('f-photo').click(); $('rec').onclick = () => $('f-video').click();
+for (const i of ['f-any', 'f-photo', 'f-video']) $(i).onchange = e => { const f = e.target.files[0]; if (f) openFile(f); e.target.value = '' };
+stage.addEventListener('dragover', e => e.preventDefault());
+stage.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) openFile(f) });
+async function openFile(f){
+  const clip = f.type.startsWith('video') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name), u = URL.createObjectURL(f);
+  try {
+    if (clip) {
+      halt(); url = u; vid.src = u; vid.loop = true; await vid.play(); S.mirror = false; note(); show('video', vid, vid.videoWidth, vid.videoHeight);
+    } else {
+      const im = new Image(); im.src = u; await im.decode();
+      const k = Math.min(1, 2048 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(u); halt(); S.mirror = false; note(); show('photo', c, c.width, c.height);
+    }
+  } catch (e) {
+    if (S.src !== 'demo' && (clip || S.src === 'video')) home(); if (!clip) URL.revokeObjectURL(u);
+    toast(clip ? 'Ezt a videót a böngésző nem tudja lejátszani.' : 'Ezt a képet nem tudom megnyitni. JPG vagy PNG biztosan jó.');
+  }
+}
+
+/* ---------- saving ---------- */
+let blob = null, name = '';
+$('shoot').onclick = async () => {
+  if (gl?.isContextLost()) return;
+  if (!calm) view.animate([{clipPath: 'ellipse(110% 110% at 50% 50%)'}, {clipPath: 'ellipse(0% 60% at 50% 50%)', offset: .45}, {clipPath: 'ellipse(110% 110% at 50% 50%)'}], {duration: 300, easing: 'ease-in-out'});
+  const k = Math.min(4, Math.max(1, Math.min(2400, Math.max(1600, mw, mh)) / Math.max(vw, vh))), W = Math.round(vw * k), H = Math.round(vh * k);
+  cv.width = W; cv.height = H; render(W, H, k); // same recipe, more pixels
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; x.drawImage(cv, 0, 0); dirty = true;
+  if (S.split > .02 && S.split < .98) {
+    x.fillStyle = '#fff'; x.fillRect(S.split * W - 1.5 * k, 0, 3 * k, H); x.font = `700 ${15 * k}px "Hanken Grotesk",system-ui,sans-serif`; x.textBaseline = 'middle';
+    const label = (t, right, bg) => { const w = x.measureText(t).width + 28 * k, X = right ? W - w - 12 * k : 12 * k; x.fillStyle = bg; x.beginPath(); x.roundRect ? x.roundRect(X, 12 * k, w, 34 * k, 17 * k) : x.rect(X, 12 * k, w, 34 * k); x.fill(); x.fillStyle = '#000'; x.fillText(t, X + 14 * k, 30 * k) };
+    if (!$('hum').hidden) label('Ember', false, '#fff'); if (!$('cat').hidden) label('Macska', true, '#f4cf2a');
+  }
+  blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); if (!blob) return toast('A kép nem készült el. Próbáld újra.');
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  name = `macskaszem-${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.jpg`;
+  $('out').src = URL.createObjectURL(blob); $('shot').hidden = false; $('save').focus({preventScroll: true});
+};
+function discard(){ $('shot').hidden = true; URL.revokeObjectURL($('out').src); $('out').removeAttribute('src'); blob = null }
+$('drop').onclick = discard;
+$('save').onclick = async () => {
+  const f = new File([blob], name, {type: 'image/jpeg'}), touch = matchMedia('(pointer:coarse)').matches;
+  if (touch && navigator.canShare?.({files: [f]})) {
+    try { await navigator.share({files: [f]}); discard() } catch (e) { if (e?.name !== 'AbortError') toast('Nyomd hosszan a képet, és válaszd a mentést.') }
+    return;
+  }
+  const a = document.createElement('a'); a.href = $('out').src; a.download = name; a.click(); toast('Mentve.'); setTimeout(discard, 400);
+};
+
+/* ---------- start ---------- */
+boot();
+cv.addEventListener('webglcontextlost', e => e.preventDefault());
+cv.addEventListener('webglcontextrestored', () => { boot(); dirty = true });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { dirty = true; if (S.src === 'cam' || S.src === 'video') vid.play().catch(() => {}) } });
+sizer.observe(stage); show('demo', film, 1200, 1200); requestAnimationFrame(tick);
+
+// Browsers built into other apps may not hand over the camera: lead with the phone's own photo and video capture, and still let them try.
+const ua = navigator.userAgent, apple = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+const inApp = () => { if (stream) return; S.live = false; ui(); note('Ha az élő kamera itt nem indul, nyisd meg az oldalt Safariban vagy Chrome-ban.', true, true) };
+if (apple && !/Safari\//.test(ua) && !navigator.standalone || /; wv\)/.test(ua)) inApp();
+}
+</script>
+</body>
+</html>
